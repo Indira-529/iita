@@ -27,6 +27,11 @@ class Incident(Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     server = relationship("Server", back_populates="incidents")
+    evidence = relationship(
+    "IncidentEvidence",
+    back_populates="incident",
+    cascade="all, delete-orphan"
+)
 
     @property
     def server_name(self) -> str:
