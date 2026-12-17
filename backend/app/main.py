@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api.routes import auth, incidents, users
+from app.api.routes import auth, incidents, lab, users, webhooks
 from app.core.config import settings
 from app.db.session import get_db
 
@@ -20,6 +20,8 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(incidents.router)
+app.include_router(webhooks.router)
+app.include_router(lab.router)
 
 
 @app.get("/api/health")

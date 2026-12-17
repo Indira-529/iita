@@ -7,6 +7,7 @@ Examples:
 import argparse
 import csv
 import json
+import os
 import subprocess
 import sys
 import time
@@ -70,6 +71,40 @@ def tree_cpu(cache, pid):
     return round(total, 1)
 
 
+def report_incident(kind, seed, row):
+    """Send the incident to the IITA backend through its webhook.
+    Needs the IITA_API_KEY environment variable (the same value as INGEST_API_KEY in .env)."""
+    key = os.environ.get("IITA_API_KEY")
+    if not key:
+        print("IITA_API_KEY is not set, so the incident was NOT sent.")
+        return
+    base = os.environ.get("IITA_URL", "http://localhost:8000")
+    health = "passing" if row["healthy"] else "failing"
+    payload = {
+        "server": "TEST-SERVER-01",
+        "incident_type": "High CPU Usage",
+        "severity": "High",
+        "assigned_team": "Server Support",
+        "cpu_usage": min(100.0, float(row["system_cpu_pct"])),
+        "description": (
+            f"Incident Lab fault '{kind}' (seed {seed}). TestApp used {row['app_cpu_pct']}% of one core, "
+            f"external load used {row['sidecar_cpu_pct']}% of one core, health check {health}."
+        ),
+        "source": "lab",
+    }
+    request = urllib.request.Request(
+        base + "/api/webhooks/incidents",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "X-API-Key": key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            print("Incident sent to IITA:", json.loads(response.read())["incident_number"])
+    except Exception as error:
+        print("Could not send the incident:", error)
+
+
 def clean_state():
     state = BASE / "state"
     if state.exists():
@@ -84,6 +119,8 @@ def main():
     ap.add_argument("--duration", type=int, default=120, help="seconds to record")
     ap.add_argument("--inject-at", type=int, default=10, help="second the fault starts")
     ap.add_argument("--restart-at", type=int, default=None, help="second of the restart action")
+    ap.add_argument("--report-incident", action="store_true",
+                    help="send the incident to the IITA backend 5 seconds after the fault starts")
     args = ap.parse_args()
     if args.duration > 300:
         sys.exit("Safety limit: duration must be 300 seconds or less.")
@@ -127,6 +164,8 @@ def main():
                 "work_latency_ms": latency,
                 "healthy": latency is not None and latency < HEALTHY_MS,
             })
+            if args.report_incident and t == args.inject_at + 5:
+                report_incident(args.kind, args.seed, rows[-1])
             time.sleep(max(0, t0 + t + 1 - time.monotonic()))
     finally:
         kill_tree(app)

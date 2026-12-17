@@ -20,10 +20,15 @@ class Incident(Base):
     description: Mapped[str | None] = mapped_column(Text)
     cpu_usage: Mapped[float | None] = mapped_column(Float)     # reading when the alert arrived
     ram_usage: Mapped[float | None] = mapped_column(Float)
-    source: Mapped[str] = mapped_column(String(20), default="api")  # api / webhook / lab / seed
+    source: Mapped[str] = mapped_column(String(20), default="api")  # api / webhook / simulator / lab / seed
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     server = relationship("Server", back_populates="incidents")
+
+    @property
+    def server_name(self) -> str:
+        """Lets the API show the server's name without a separate lookup. No database change."""
+        return self.server.name
