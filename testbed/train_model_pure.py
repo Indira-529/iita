@@ -141,44 +141,63 @@ def load_data():
 
 X, y, groups = load_data()
 
-# Split by experiment, never by individual rows.
-random.seed(42)
+X, y, groups = load_data()
+
+# Leave-One-Experiment-Out validation
 unique_runs = sorted(set(groups))
-random.shuffle(unique_runs)
+all_actual = []
+all_predictions = []
 
-test_runs = set(unique_runs[:max(1, round(len(unique_runs) * 0.30))])
+for test_run in unique_runs:
+    train_indices = [
+        i for i, run in enumerate(groups)
+        if run != test_run
+    ]
 
-train_indices = [i for i, run in enumerate(groups) if run not in test_runs]
-test_indices = [i for i, run in enumerate(groups) if run in test_runs]
+    test_indices = [
+        i for i, run in enumerate(groups)
+        if run == test_run
+    ]
 
-X_train = [X[i] for i in train_indices]
-y_train = [y[i] for i in train_indices]
-X_test = [X[i] for i in test_indices]
-y_test = [y[i] for i in test_indices]
+    X_train = [X[i] for i in train_indices]
+    y_train = [y[i] for i in train_indices]
 
-model = RandomForest(trees=100)
-model.fit(X_train, y_train)
+    X_test = [X[i] for i in test_indices]
+    y_test = [y[i] for i in test_indices]
 
-predictions = [model.predict_one(row) for row in X_test]
+    model = RandomForest(trees=100)
+    model.fit(X_train, y_train)
 
-correct = sum(a == b for a, b in zip(y_test, predictions))
-accuracy = correct / len(y_test) * 100
+    predictions = [
+        model.predict_one(row) for row in X_test
+    ]
+
+    all_actual.extend(y_test)
+    all_predictions.extend(predictions)
+
+correct = sum(
+    a == b for a, b in zip(all_actual, all_predictions)
+)
+
+accuracy = correct / len(all_actual) * 100
 
 print("Algorithm: Pure-Python Random Forest")
-print("Trees:", len(model.forest))
-print("Training experiments:", len(unique_runs) - len(test_runs))
-print("Testing experiments:", len(test_runs))
-print("Training rows:", len(train_indices))
-print("Testing rows:", len(test_indices))
-print("Correct predictions:", correct, "/", len(test_indices))
-print("Test accuracy:", round(accuracy, 2), "%")
+print("Validation: Leave-One-Experiment-Out")
+print("Total experiments:", len(unique_runs))
+print("Total test observations:", len(all_actual))
+print("Correct predictions:", correct, "/", len(all_actual))
+print("Overall accuracy:", round(accuracy, 2), "%")
 
 print("\nClassification results:")
+
 for category in sorted(set(y)):
-    tp = sum(a == category and b == category
-             for a, b in zip(y_test, predictions))
-    actual = sum(a == category for a in y_test)
-    predicted = sum(b == category for b in predictions)
+    tp = sum(
+        a == category and b == category
+        for a, b in zip(all_actual, all_predictions)
+    )
+
+    actual = sum(a == category for a in all_actual)
+    predicted = sum(b == category for b in all_predictions)
 
     precision = tp / predicted if predicted else 0
     recall = tp / actual if actual else 0
@@ -190,12 +209,17 @@ for category in sorted(set(y)):
         "| Actual:", actual
     )
 
-# Save model trees and feature names.
+# Train final model using all available observations
+final_model = RandomForest(trees=100)
+final_model.fit(X, y)
+
 with MODEL_FILE.open("w", encoding="utf-8") as f:
     json.dump({
         "algorithm": "Pure-Python Random Forest",
         "features": FEATURES,
-        "trees": [tree.root for tree in model.forest]
+        "trees": [
+            tree.root for tree in final_model.forest
+        ]
     }, f, indent=2)
 
-print("\nModel saved:", MODEL_FILE)
+print("\nFinal model saved:", MODEL_FILE)
