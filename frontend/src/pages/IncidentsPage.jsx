@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
@@ -111,7 +112,11 @@ export default function IncidentsPage() {
             <tbody>
               {incidents.map((i) => (
                 <tr key={i.id} className="border-t">
-                  <td className="p-3 font-medium">{i.incident_number}</td>
+                  <td className="p-3 font-medium">
+                    <Link to={`/incidents/${i.id}`} className="text-blue-600 hover:underline">
+                      {i.incident_number}
+                    </Link>
+                  </td>
                   <td className="p-3">{i.server_name}</td>
                   <td className="p-3">{i.incident_type}</td>
                   <td className="p-3">

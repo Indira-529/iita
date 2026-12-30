@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+
 IncidentType = Literal["High CPU Usage", "High Memory Usage", "Application Service Failure"]
 Severity = Literal["Critical", "High", "Medium", "Low"]
 

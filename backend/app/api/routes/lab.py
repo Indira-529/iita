@@ -2,7 +2,7 @@
 it does not touch the computer. (The real fault generator is testbed/run_fault.py.)"""
 import random
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_roles
@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.models import User
 from app.schemas.incident import IncidentCreate, IncidentDetail
 from app.services.incidents import DuplicateIncident, create_incident
+from app.services.investigation import investigate_in_background
 
 router = APIRouter(prefix="/api/lab", tags=["incident lab"])
 
@@ -35,6 +36,7 @@ TEMPLATES = [
 
 @router.post("/simulate", response_model=IncidentDetail, status_code=201)
 def simulate_incident(
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(ADMIN, ENGINEER)),
 ):
@@ -52,4 +54,5 @@ def simulate_incident(
         incident = create_incident(db, data, source="simulator", actor_user_id=user.id)
     except DuplicateIncident as error:
         raise HTTPException(status_code=409, detail=f"Incident {error} already exists")
+    background_tasks.add_task(investigate_in_background, incident.id)
     return IncidentDetail.model_validate(incident)
